@@ -1,0 +1,24 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["node"],
+    "noEmit": true
+  },
+  "include": [
+    "vite.config.ts",
+    "middleware.ts",
+    "test/middleware.test.ts",
+    "preview-api.ts",
+    "test/preview-api.test.ts",
+    "scripts/**/*.ts",
+    "src/lib/api-target.ts",
+    "src/lib/seo-routes.ts",
+    "src/lib/seo-head-html.ts",
+    "src/content/legal/status.ts"
+  ]
+}

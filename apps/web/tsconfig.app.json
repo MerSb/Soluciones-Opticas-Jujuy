@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": true,
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "noEmit": true
+  },
+  // The cross-layer isolation test imports both middleware entry points.
+  "include": ["src", "test", "middleware.ts", "preview-api.ts"],
+  // Runs on Vercel (Node), not in the browser: type-checked by tsconfig.node.json.
+  "exclude": ["test/middleware.test.ts", "test/preview-api.test.ts"]
+}
