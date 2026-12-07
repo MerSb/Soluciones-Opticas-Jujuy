@@ -109,7 +109,6 @@ describe("MercadoPagoPaymentProvider", () => {
           external_code: "TEST-SKU-1",
           quantity: 1,
           unit_price: "1500.50",
-          unit_measure: "unit",
         },
       ],
       config: {
@@ -122,6 +121,9 @@ describe("MercadoPagoPaymentProvider", () => {
       },
       expiration_time: "PT29M",
     });
+    // Mercado Pago rejects unit_measure on online orders (400
+    // unsupported_properties): every payment attempt failed in the sandbox.
+    expect(body.items[0]).not.toHaveProperty("unit_measure");
     // Never clinical data or fiscal identification in the payload.
     expect(JSON.stringify(body)).not.toMatch(
       /sphere|cylinder|axis|prescription|identification|phone/i,

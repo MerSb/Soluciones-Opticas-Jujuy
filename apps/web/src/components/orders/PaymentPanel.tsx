@@ -6,6 +6,7 @@ import { formatOrderDateTime } from "../../lib/format-date";
 import { CancelOrderButton } from "./CancelOrderButton";
 import { OrderIcon } from "./OrderIcons";
 import { PaymentCta, canStartPayment } from "./PaymentCta";
+import { reservationDeadlinePassed } from "../../lib/order-refresh-policy";
 
 // «Completá tu compra» (RF-11): the one place where a pending order is paid.
 // Mercado Pago is identified by name only — no logo, promotion, installment
@@ -17,13 +18,46 @@ function minutesLeft(until: string, now: number): number {
   return Math.max(0, Math.ceil((Date.parse(until) - now) / 60_000));
 }
 
-function ReservationNotice({ until }: { until: string }) {
+/** One clock for the whole panel, so the countdown, the pay button and the
+ * «confirming» note always agree. Ticks every 15 s and exactly at the
+ * deadline (BUG-MP-001). */
+function usePanelClock(until: string | null): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    const id = window.setInterval(() => setNow(Date.now()), 15_000);
     return () => window.clearInterval(id);
   }, []);
+  useEffect(() => {
+    if (!until) return;
+    const left = Date.parse(until) - Date.now();
+    if (!(left > 0)) return;
+    // setTimeout caps at ~24.8 days; a reservation is minutes.
+    const id = window.setTimeout(() => setNow(Date.now()), Math.min(left + 50, 2 ** 31 - 1));
+    return () => window.clearTimeout(id);
+  }, [until]);
+  return now;
+}
+
+function ReservationNotice({ until, now }: { until: string; now: number }) {
   const left = minutesLeft(until, now);
+  if (left === 0) {
+    // The clock says it is over, the server has not confirmed it yet: the
+    // page is asking (useOrderAutoRefresh); nothing is claimed meanwhile.
+    return (
+      <div
+        role="status"
+        className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3"
+      >
+        <OrderIcon name="clock" className="mt-0.5 h-5 w-5 text-warning" />
+        <div className="text-sm">
+          <p className="font-semibold text-text">El tiempo de reserva terminó</p>
+          <p className="text-text-muted">
+            Estamos confirmando el estado de tu pedido. Esta página se actualiza sola.
+          </p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex items-start gap-3 rounded-lg border border-primary/40 bg-primary/10 p-3">
       <OrderIcon name="clock" className="mt-0.5 h-5 w-5 text-primary" />
@@ -34,7 +68,12 @@ function ReservationNotice({ until }: { until: string }) {
           <time dateTime={until} className="font-semibold text-text">
             {formatOrderDateTime(until)}
           </time>
-          {left > 0 ? ` · quedan ${left} min` : ""}.
+          {left > 1
+            ? ` · quedan ${left} min`
+            : Date.parse(until) - now < 60_000
+              ? " · queda menos de 1 min"
+              : " · queda 1 min"}
+          .
         </p>
       </div>
     </div>
@@ -56,6 +95,7 @@ export function PaymentPanel({
    * in case the buyer did not finish paying. */
   retryLink?: boolean;
 }) {
+  const now = usePanelClock(order.status === "PENDING_PAYMENT" ? order.stockReservedUntil : null);
   if (order.status !== "PENDING_PAYMENT") return null;
   const rejected = order.paymentStatus === "REJECTED";
 
@@ -70,7 +110,9 @@ export function PaymentPanel({
           Pendiente de acreditación
         </h2>
         <div className="mt-4 space-y-4">
-          {order.stockReservedUntil && <ReservationNotice until={order.stockReservedUntil} />}
+          {order.stockReservedUntil && (
+            <ReservationNotice until={order.stockReservedUntil} now={now} />
+          )}
           <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
             <span className="text-sm text-text-muted">Total a transferir</span>
             <span className="font-display text-3xl font-bold text-text">
@@ -100,7 +142,7 @@ export function PaymentPanel({
 
       <div className="mt-4 space-y-4">
         {order.stockReservedUntil && !order.paymentInProgress && (
-          <ReservationNotice until={order.stockReservedUntil} />
+          <ReservationNotice until={order.stockReservedUntil} now={now} />
         )}
 
         <div className="flex items-baseline justify-between gap-4 border-b border-border pb-4">
@@ -155,15 +197,16 @@ export function PaymentPanel({
                 </p>
               </div>
             </div>
-            {canStartPayment(order) ? (
+            {canStartPayment(order, now) ? (
               <PaymentCta
                 order={order}
                 token={token}
                 label={rejected ? "Reintentar pago con Mercado Pago" : "Pagar con Mercado Pago"}
               />
-            ) : (
+            ) : reservationDeadlinePassed(order, now) ? null : (
               <p className="text-sm text-text-muted">
-                La reserva venció: actualizá la página para ver el estado del pedido.
+                Por ahora no se puede iniciar el pago. Si tenés dudas, escribinos con tu número de
+                pedido.
               </p>
             )}
             <p className="flex items-center justify-center gap-1.5 text-xs text-text-muted">

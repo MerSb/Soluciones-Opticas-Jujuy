@@ -141,7 +141,9 @@ export class MercadoPagoPaymentProvider implements PaymentProvider {
         external_code: item.externalCode,
         quantity: item.quantity,
         unit_price: money(item.unitPrice),
-        unit_measure: "unit",
+        // No unit_measure: the Orders API answers 400 unsupported_properties
+        // ("'$.items[0]' - additionalProperties 'unit_measure' not allowed")
+        // for type "online" (checked against the sandbox, 2026-12-03).
       })),
       config: {
         online: {

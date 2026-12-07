@@ -243,9 +243,9 @@ describe("Payment return pages", () => {
     expect(screen.queryByText(/Pago confirmado|rechaz/i)).not.toBeInTheDocument();
   });
 
-  it("stops polling once a poll is rate limited", async () => {
+  it("after a rate-limited poll it waits the whole Retry-After before asking again", async () => {
     let calls = 0;
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
     renderAt("/order/SOJ-000123/payment/pending", {
       [`GET ${ORDER_PATH}`]: () =>
         ++calls === 1
@@ -253,19 +253,26 @@ describe("Payment return pages", () => {
           : { status: 429, headers: { "Retry-After": "60" }, body: {} },
     });
     try {
-      await screen.findByRole("heading", { name: "Tu pedido está reservado" });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(screen.getByRole("heading", { name: "Tu pedido está reservado" })).toBeInTheDocument();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_000);
       });
       expect(calls).toBe(2);
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(60_000);
+        await vi.advanceTimersByTimeAsync(59_000);
       });
       expect(calls).toBe(2);
+      expect(screen.getByText(/Hiciste muchas consultas seguidas/)).toBeInTheDocument();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_500);
+      });
+      expect(calls).toBe(3);
     } finally {
       vi.useRealTimers();
     }
-    expect(screen.getByText(/Hiciste muchas consultas seguidas/)).toBeInTheDocument();
   });
 
   it("retries once after the Retry-After wait and shows the final state", async () => {
@@ -301,8 +308,10 @@ describe("Payment return pages", () => {
       expect(calls).toBe(3);
       expect(screen.queryByText(/Hiciste muchas consultas seguidas/)).not.toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: "Tu pedido está reservado" })).toBeNull();
+      // BUG-MP-001: a PAID order is still followed (preparation and pickup
+      // stages), but only once a minute.
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(120_000);
+        await vi.advanceTimersByTimeAsync(59_000);
       });
       expect(calls).toBe(3);
     } finally {

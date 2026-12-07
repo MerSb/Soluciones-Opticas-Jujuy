@@ -1,11 +1,16 @@
-import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Container } from "../components/ui/Container";
 import { SeoHead } from "../components/ui/SeoHead";
 import { StatusMessage } from "../components/ui/StatusMessage";
 import { OrderDetailView } from "../components/orders/OrderDetailView";
-import { RateLimitedMessage, RateLimitedNote } from "../components/orders/RateLimitedMessage";
+import {
+  AutoRefreshNote,
+  OrderChangeAnnouncer,
+  RateLimitedMessage,
+  RateLimitedNote,
+} from "../components/orders/RateLimitedMessage";
 import { useViewerOrder } from "../services/queries/orders";
+import { useOrderAutoRefresh } from "../services/queries/use-order-auto-refresh";
 import { presentOrderState } from "../lib/order-status";
 
 // /order/:orderNumber/payment/:result (Payments V1 — D1): where Mercado
@@ -16,58 +21,24 @@ import { presentOrderState } from "../lib/order-status";
 // the provider notifies it server-side (webhook, D2). The guest token is
 // still in this tab's sessionStorage after the round trip.
 
-const MAX_POLLS = 24;
-const POLL_INTERVAL_MS = 5_000;
-const DEFAULT_RETRY_MS = 60_000;
-const MAX_RETRY_MS = 15 * 60_000;
-
-function rateLimitRetryDelayMs(retryAfterSeconds?: number): number {
-  if (!retryAfterSeconds || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
-    return DEFAULT_RETRY_MS;
-  }
-  return Math.min(retryAfterSeconds * 1000, MAX_RETRY_MS);
-}
-
 export function PaymentReturnPage() {
   const { orderNumber = "" } = useParams<{ orderNumber: string }>();
-  const { token, order, loading, rateLimited, refetch, isFetching } = useViewerOrder(orderNumber);
-  // While the result is unknown, ask our API again every few seconds for
-  // two minutes (the webhook usually arrives within seconds). Never the
-  // URL: only our order decides.
-  // On a 429 the interval stops: hammering a rate limiter only prolongs it.
-  // Instead ONE timer waits the limiter's Retry-After and asks once; if
-  // that works, interval polling resumes. Both share one budget of
-  // MAX_POLLS requests per visit (the retry counts as one), so a limiter
-  // that keeps answering 429 can never turn this into a request loop.
-  const pendingResult =
-    order?.status === "PENDING_PAYMENT" &&
-    order.paymentStatus !== "REJECTED" &&
-    order.paymentStatus !== "CANCELLED";
-  const polls = useRef(0);
-  const [retries, setRetries] = useState(0);
-  const retryAfterSeconds = rateLimited?.retryAfterSeconds;
-  const isRateLimited = rateLimited !== null;
-  useEffect(() => {
-    if (!pendingResult || isRateLimited) return;
-    const id = window.setInterval(() => {
-      if (polls.current >= MAX_POLLS) window.clearInterval(id);
-      else {
-        polls.current += 1;
-        void refetch();
-      }
-    }, POLL_INTERVAL_MS);
-    return () => window.clearInterval(id);
-  }, [pendingResult, isRateLimited, refetch]);
-  // `retries` is a dependency so that a retry answered with a 429 again
-  // (same Retry-After, same flags) schedules the next wait.
-  useEffect(() => {
-    if (!pendingResult || !isRateLimited || isFetching || polls.current >= MAX_POLLS) return;
-    const id = window.setTimeout(() => {
-      polls.current += 1;
-      void refetch().finally(() => setRetries((n) => n + 1));
-    }, rateLimitRetryDelayMs(retryAfterSeconds));
-    return () => window.clearTimeout(id);
-  }, [pendingResult, isRateLimited, retryAfterSeconds, isFetching, retries, refetch]);
+  const { token, order, loading, rateLimited, refetch, isFetching, error, lastAnswerAt } =
+    useViewerOrder(orderNumber);
+  // While the result is unknown, ask our API again (every few seconds at
+  // first: the webhook usually arrives within seconds), never the URL: only
+  // our order decides. Unlike the first version, the page keeps following
+  // the order after two minutes, more slowly (BUG-MP-001), and a 429 waits
+  // for the limiter's Retry-After instead of insisting
+  // (lib/order-refresh-policy.ts).
+  const live = useOrderAutoRefresh({
+    order,
+    error,
+    isFetching,
+    lastAnswerAt,
+    refetch,
+    awaitingPaymentResult: true,
+  });
 
   if (loading) {
     return (
@@ -112,10 +83,9 @@ export function PaymentReturnPage() {
   return (
     <Container className="py-10">
       <SeoHead title={state.title} />
-      <p className="sr-only" aria-live="polite">
-        {isFetching ? "" : state.title}
-      </p>
+      <OrderChangeAnnouncer key={order.orderNumber} title={state.title} />
       {rateLimited && <RateLimitedNote retryAfterSeconds={rateLimited.retryAfterSeconds} />}
+      {!rateLimited && <AutoRefreshNote offline={live.offline} retrying={live.retrying} />}
       <OrderDetailView
         order={order}
         paymentToken={token}

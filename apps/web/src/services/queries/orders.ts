@@ -126,5 +126,7 @@ export function useViewerOrder(orderNumber: string) {
     loading,
     refetch: query.refetch,
     isFetching: query.isFetching,
+    error: query.error,
+    lastAnswerAt: Math.max(query.dataUpdatedAt, query.errorUpdatedAt),
   };
 }
