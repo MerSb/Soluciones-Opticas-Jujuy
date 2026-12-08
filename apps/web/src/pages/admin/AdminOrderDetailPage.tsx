@@ -14,6 +14,7 @@ import {
   type AdminOrderAction,
 } from "../../services/queries/admin-orders";
 import { useConfirmTransferMutation } from "../../services/queries/admin-promotions";
+import { AdminFiscalOrderPanel } from "./AdminFiscalPanels";
 import { ConfirmDialog } from "./promotions/ConfirmDialog";
 import {
   BENEFIT_KIND_LABELS,
@@ -426,6 +427,8 @@ export function AdminOrderDetailPage() {
             <p className="text-text-muted">{order.customer.email}</p>
             {order.customer.phone && <p className="text-text-muted">{order.customer.phone}</p>}
           </Section>
+
+          <AdminFiscalOrderPanel orderNumber={order.orderNumber} />
 
           <Section title="Productos">
             <ul className="divide-y divide-border">

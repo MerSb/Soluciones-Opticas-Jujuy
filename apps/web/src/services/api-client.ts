@@ -167,20 +167,36 @@ export function apiPost<T>(
 
 // Files (e.g. an invoice PDF): same credentials and error shape as
 // request(), without the JSON parsing. One silent refresh on 401, too.
-export async function apiGetBlob(
+async function requestBlob(path: string, init: RequestInit, allowRefresh: boolean): Promise<Blob> {
+  const response = await fetchApi(new URL(path, env.apiBaseUrl), {
+    ...init,
+    credentials: "include",
+  });
+  if (response.status === 401 && allowRefresh && (await refreshSession())) {
+    return requestBlob(path, init, false);
+  }
+  if (!response.ok) throw await toApiClientError(response);
+  return response.blob();
+}
+
+export function apiGetBlob(
   path: string,
   extraHeaders?: Record<string, string>,
   allowRefresh = true,
 ): Promise<Blob> {
-  const response = await fetchApi(new URL(path, env.apiBaseUrl), {
-    credentials: "include",
-    headers: extraHeaders,
-  });
-  if (response.status === 401 && allowRefresh && (await refreshSession())) {
-    return apiGetBlob(path, extraHeaders, false);
-  }
-  if (!response.ok) throw await toApiClientError(response);
-  return response.blob();
+  return requestBlob(path, { headers: extraHeaders }, allowRefresh);
+}
+
+export function apiPostBlob(path: string, body: unknown): Promise<Blob> {
+  return requestBlob(
+    path,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+    true,
+  );
 }
 
 export function apiPatch<T>(path: string, body: unknown): Promise<T> {

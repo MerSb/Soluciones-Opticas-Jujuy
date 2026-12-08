@@ -13,3 +13,5 @@ export * from "./orders.js";
 export * from "./invoicing.js";
 export * from "./promotions.js";
 export * from "./online-sales.js";
+export * from "./admin-alerts.js";
+export * from "./admin-fiscal.js";

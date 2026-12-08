@@ -1,3 +1,4 @@
+import { AdminFiscalSection } from "./AdminFiscalPanels";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type {
@@ -54,6 +55,7 @@ export function AdminInvoicingPage() {
   return (
     <div>
       <SeoHead title="Facturación online — Administración" />
+      <AdminFiscalSection />
       <p className="max-w-3xl text-sm text-text-muted">
         Facturas electrónicas de las <strong className="text-text">compras online</strong> con el
         pago confirmado. Las ventas en el local se siguen facturando desde el portal de ARCA.

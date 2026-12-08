@@ -7,6 +7,8 @@ import { StatusMessage } from "../../components/ui/StatusMessage";
 import { formatPrice } from "../../lib/format-price";
 import { formatOrderDateTime } from "../../lib/format-date";
 import { useAdminOrdersQuery } from "../../services/queries/admin-orders";
+import { useFiscalCapabilities, useFiscalStatuses } from "../../services/queries/admin-fiscal";
+import { FISCAL_STATUS_LABELS } from "./fiscal-labels";
 import { EMAIL_STATUS_LABELS, INVOICE_STATUS_LABELS } from "./invoice-status";
 import {
   ORDER_LABELS,
@@ -66,6 +68,13 @@ export function AdminOnlineOrdersPage() {
   };
   const orders = useAdminOrdersQuery(filters);
   const [number, setNumber] = useState(filters.q);
+  // Fiscal status column: only for admins with the fiscal permission.
+  const fiscalCaps = useFiscalCapabilities();
+  const showFiscal = fiscalCaps.data?.fiscalAccess === true;
+  const fiscalStatuses = useFiscalStatuses(
+    orders.data?.data.map((order) => order.orderNumber) ?? [],
+    showFiscal,
+  );
 
   function update(changes: Record<string, string | null>) {
     const next = new URLSearchParams(params);
@@ -174,7 +183,7 @@ export function AdminOnlineOrdersPage() {
       )}
       {orders.data && orders.data.data.length > 0 && (
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1200px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-border text-text-muted">
                 <th className="py-2 pr-4 font-medium">Pedido</th>
@@ -186,6 +195,7 @@ export function AdminOnlineOrdersPage() {
                 <th className="py-2 pr-4 font-medium">Stock</th>
                 <th className="py-2 pr-4 font-medium">Entrega</th>
                 <th className="py-2 pr-4 font-medium">Factura</th>
+                {showFiscal && <th className="py-2 pr-4 font-medium">Comprobante externo</th>}
                 <th className="py-2 font-medium">Correo</th>
               </tr>
             </thead>
@@ -252,6 +262,13 @@ export function AdminOnlineOrdersPage() {
                   <td className="py-2 pr-4 text-text">
                     <InvoiceCell invoice={order.invoice} />
                   </td>
+                  {showFiscal && (
+                    <td className="py-2 pr-4 text-text">
+                      {fiscalStatuses.data?.statuses[order.orderNumber]
+                        ? FISCAL_STATUS_LABELS[fiscalStatuses.data.statuses[order.orderNumber]!]
+                        : "—"}
+                    </td>
+                  )}
                   <td className="py-2 text-text">
                     {order.emailStatus ? EMAIL_STATUS_LABELS[order.emailStatus] : "—"}
                   </td>

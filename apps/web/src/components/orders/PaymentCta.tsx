@@ -58,8 +58,26 @@ export function PaymentCta({
   const [paused, setPaused] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const inFlight = useRef(false);
+  // 409 PAYMENT_ALREADY_SUBMITTED is good news, not an error: Mercado Pago
+  // already has a payment (the API applied it while answering). The button
+  // goes away and the page shows the order's real state on its next read.
+  const [submitted, setSubmitted] = useState(false);
 
   if (!canStartPayment(order)) return null;
+  if (submitted) {
+    return (
+      <div
+        role="status"
+        className="flex items-start gap-2 rounded-lg border border-primary/40 bg-primary/10 p-3 text-sm text-text"
+      >
+        <OrderIcon name="clock" className="mt-0.5 h-5 w-5 text-primary" />
+        <p>
+          <span className="font-semibold">Ya recibimos un pago para este pedido.</span> Lo estamos
+          verificando con Mercado Pago; no hace falta pagar de nuevo. Esta página se actualiza sola.
+        </p>
+      </div>
+    );
+  }
 
   async function handleClick() {
     if (inFlight.current) return;
@@ -83,6 +101,10 @@ export function PaymentCta({
         inFlight.current = false;
         if (caught instanceof ApiClientError && caught.code === "ONLINE_ORDERS_PAUSED") {
           setPaused(true);
+          return;
+        }
+        if (caught instanceof ApiClientError && caught.code === "PAYMENT_ALREADY_SUBMITTED") {
+          setSubmitted(true);
           return;
         }
         setError(

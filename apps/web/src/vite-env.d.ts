@@ -13,3 +13,6 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+/** Commit of the web build (VERCEL_GIT_COMMIT_SHA) or "unknown"; admin diagnostics only. */
+declare const __WEB_BUILD_SHA__: string;

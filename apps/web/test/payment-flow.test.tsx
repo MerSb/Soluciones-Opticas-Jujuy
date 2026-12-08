@@ -133,6 +133,26 @@ describe("Pagar con Mercado Pago", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it("a payment Mercado Pago already has is good news: no red error, no pay button", async () => {
+    renderAt("/order/SOJ-000123", {
+      [`GET ${ORDER_PATH}`]: { status: 200, body: orderDto({ paymentStatus: "PENDING" }) },
+      [`POST ${PAY_PATH}`]: {
+        status: 409,
+        body: {
+          error: {
+            code: "PAYMENT_ALREADY_SUBMITTED",
+            message: "Ya recibimos un pago para este pedido y lo estamos verificando.",
+          },
+        },
+      },
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Pagar con Mercado Pago" }));
+    expect(await screen.findByText(/Ya recibimos un pago para este pedido\./)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Pagar con Mercado Pago" })).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("a provider error keeps the order on screen and lets the buyer retry", async () => {
     const user = userEvent.setup();
     renderAt("/order/SOJ-000123", {

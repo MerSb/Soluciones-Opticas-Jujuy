@@ -1,7 +1,44 @@
 import { useEffect } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Container } from "../../components/ui/Container";
+import type { AdminAlertCountersDto } from "@soluciones-opticas/shared";
+import { useAdminAlertCounters } from "../../services/queries/admin-alerts";
 import { useCurrentUserQuery, useLogoutMutation } from "../../services/queries/auth";
+import { useFiscalCapabilities, useFiscalPending } from "../../services/queries/admin-fiscal";
+
+// Pending-invoice count next to «Facturación». It exists only for admins with
+// the fiscal permission: without it no fiscal request is ever made.
+function FiscalNavBadge() {
+  const caps = useFiscalCapabilities();
+  const counter = useFiscalPending(caps.data?.fiscalAccess === true);
+  const pending = counter.data?.pending ?? 0;
+  if (pending <= 0) return null;
+  return (
+    <span
+      className="ml-1.5 inline-block min-w-5 rounded-full bg-primary px-1.5 text-center text-xs font-semibold text-surface"
+      aria-label={`${pending} pedidos pagados sin comprobante`}
+      data-testid="fiscal-nav-badge"
+    >
+      {pending}
+    </span>
+  );
+}
+
+// The alerts entry's summary, read by screen readers through its live region.
+// Silent when there is nothing to attend.
+function alertsSummary(counters: AdminAlertCountersDto): string | null {
+  const parts: string[] = [];
+  if (counters.unread > 0 || counters.pendingPreparation > 0) {
+    parts.push(
+      `${counters.unread} sin leer`,
+      `${counters.pendingPreparation} por preparar o entregar`,
+    );
+  }
+  if (counters.paymentAnomalies > 0) {
+    parts.push(`${counters.paymentAnomalies} anomalías de pago sin reconocer`);
+  }
+  return parts.length > 0 ? ` (${parts.join(" · ")})` : null;
+}
 
 const NAV_ITEMS = [
   { to: "/admin", label: "Dashboard", end: true },
@@ -13,8 +50,10 @@ const NAV_ITEMS = [
   { to: "/admin/shipping", label: "Envíos" },
   { to: "/admin/promotions", label: "Promociones" },
   { to: "/admin/orders", label: "Pedidos online" },
+  { to: "/admin/alerts", label: "Alertas" },
   { to: "/admin/online-sales", label: "Ventas online" },
   { to: "/admin/invoicing", label: "Facturación" },
+  { to: "/admin/diagnostics", label: "Diagnóstico" },
 ];
 
 // Same top-nav-over-content shell as AccountLayout — no dense sidebar
@@ -22,6 +61,7 @@ const NAV_ITEMS = [
 // manage in this phase (Products, Brands, Categories).
 export function AdminLayout() {
   const { data: user } = useCurrentUserQuery();
+  const alerts = useAdminAlertCounters();
   const navigate = useNavigate();
   const logout = useLogoutMutation();
   // Another admin page opens at its top, never at the scroll of the
@@ -64,7 +104,7 @@ export function AdminLayout() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `inline-block border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
+                  `inline-block border-b-2 px-3 py-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary font-medium transition-colors ${
                     isActive
                       ? "border-primary text-primary"
                       : "border-transparent text-text-muted hover:text-text"
@@ -72,6 +112,12 @@ export function AdminLayout() {
                 }
               >
                 {item.label}
+                {item.to === "/admin/alerts" && (
+                  <span aria-live="polite" aria-atomic="true">
+                    {alerts.data ? alertsSummary(alerts.data) : null}
+                  </span>
+                )}
+                {item.to === "/admin/invoicing" && <FiscalNavBadge />}
               </NavLink>
             </li>
           ))}

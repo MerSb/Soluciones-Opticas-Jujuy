@@ -321,10 +321,25 @@ export const routes: RouteObject[] = [
                 },
               },
               {
+                path: "diagnostics",
+                lazy: async () => {
+                  const { AdminDiagnosticsPage } =
+                    await import("../pages/admin/AdminDiagnosticsPage");
+                  return { Component: AdminDiagnosticsPage };
+                },
+              },
+              {
                 path: "shipping",
                 lazy: async () => {
                   const { AdminShippingPage } = await import("../pages/admin/AdminShippingPage");
                   return { Component: AdminShippingPage };
+                },
+              },
+              {
+                path: "alerts",
+                lazy: async () => {
+                  const { AdminAlertsPage } = await import("../pages/admin/AdminAlertsPage");
+                  return { Component: AdminAlertsPage };
                 },
               },
               {

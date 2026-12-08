@@ -110,6 +110,10 @@ export function useLogoutMutation() {
       queryClient.removeQueries({ queryKey: recommendationsQueryKey });
       // The previous account's orders are personal data too.
       queryClient.removeQueries({ queryKey: accountOrdersQueryKey });
+      // Admin data (orders, fiscal records, alerts, payment anomalies…) is
+      // cached under the "admin" prefix: it must not outlive the session on a
+      // shared device.
+      queryClient.removeQueries({ queryKey: ["admin"] });
       // …and so is a half-filled checkout (RF-15): never for the next buyer.
       clearCheckoutDraft();
     },
