@@ -195,6 +195,20 @@ describe("Payment return pages", () => {
     expect(screen.getByRole("button", { name: "Actualizar estado" })).toBeInTheDocument();
   });
 
+  it("PENDING + waiting_retry: recoverable rejection and retry, not «verificando»", async () => {
+    renderAt("/order/SOJ-000123/payment/failure?status=rejected", {
+      [`GET ${ORDER_PATH}`]: {
+        status: 200,
+        body: orderDto({ paymentStatus: "PENDING", paymentRetryAfterRejection: true }),
+      },
+    });
+    expect(
+      await screen.findByRole("button", { name: "Reintentar pago con Mercado Pago" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/Mercado Pago rechazó el pago/);
+    expect(screen.queryByText(/Estamos verificando tu pago/)).not.toBeInTheDocument();
+  });
+
   it("PAID: confirmed only because our API says so", async () => {
     renderAt("/order/SOJ-000123/payment/failure?status=rejected", {
       [`GET ${ORDER_PATH}`]: {

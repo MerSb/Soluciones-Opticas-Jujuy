@@ -147,6 +147,8 @@ export function presentOrderState(order: {
   status: OrderStatus;
   paymentStatus: OrderPaymentStatus;
   paymentInProgress?: boolean;
+  /** MP rejected the last card attempt but left the order open to retry. */
+  paymentRetryAfterRejection?: boolean;
   paymentMethod?: PaymentMethod;
 }): OrderStatusPresentation {
   if (order.paymentMethod === "BANK_TRANSFER") {
@@ -155,7 +157,8 @@ export function presentOrderState(order: {
   }
   if (order.status === "PENDING_PAYMENT") {
     if (order.paymentInProgress) return PAYMENT_IN_PROGRESS;
-    if (order.paymentStatus === "REJECTED") return PAYMENT_REJECTED;
+    if (order.paymentStatus === "REJECTED" || order.paymentRetryAfterRejection)
+      return PAYMENT_REJECTED;
     if (order.paymentStatus === "CANCELLED") return PAYMENT_CANCELLED;
   }
   return BY_STATUS[order.status];

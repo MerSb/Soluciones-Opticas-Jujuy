@@ -10,7 +10,8 @@ import {
   useMarkAdminAlertRead,
   useReprocessPayment,
 } from "../../services/queries/admin-alerts";
-import { fulfillmentLabel } from "./order-labels";
+import { REVIEW_REASONS, fulfillmentLabel } from "./order-labels";
+import { anomalyText } from "./anomaly-labels";
 
 // The API sends money as a decimal string ("12500.00"); it is formatted by
 // parts, never through a float.
@@ -26,23 +27,6 @@ const BUTTON_CLASS =
 
 const REPROCESSABLE = new Set(["REVIEW_EXHAUSTED", "PROCESSING_STUCK", "STALE_PAYMENT"]);
 const shortId = (id: string) => id.slice(0, 8);
-
-/** What each payment anomaly means, in words the shop understands. The code
- * stays visible next to it (support and audit). Unknown codes show as-is. */
-const ANOMALY_TEXT: Record<string, string> = {
-  LIVE_MODE_SIGNAL: "Mercado Pago avisó de un pago real mientras la tienda está en modo de prueba",
-  REVIEW_EXHAUSTED: "No se pudo confirmar el estado de un pago después de varios intentos",
-  STALE_PAYMENT: "Un intento de pago quedó sin respuesta de Mercado Pago",
-  PROCESSING_STUCK: "Mercado Pago lleva demasiado tiempo procesando un pago",
-  SETTLEMENT_FAILED: "Un pago aprobado no se pudo aplicar al pedido",
-  EVENT_ID_CONFLICT: "Mercado Pago envió una notificación con un identificador repetido",
-  CANCEL_BLOCKED_UNKNOWN_STATE:
-    "Se impidió cancelar un pedido porque no se pudo confirmar el estado del pago",
-  REVERSED_WITHOUT_APPROVAL:
-    "Mercado Pago devolvió o desconoció un pago que la tienda nunca había registrado como aprobado",
-};
-const anomalyText = (kind: string) =>
-  ANOMALY_TEXT[kind] ?? (kind.startsWith("REVIEW_") ? "Un pago necesita revisión manual" : kind);
 
 function reprocessErrorMessage(error: unknown): string {
   if (error instanceof ApiClientError) {
@@ -215,7 +199,9 @@ export function AdminAlertsPage() {
               </Link>
               <span>{alert.kind === "PAID_ORDER" ? "Pedido pagado" : "Pago en revisión"}</span>
               {alert.reviewReason && (
-                <span className="text-sm text-text-muted">Motivo: {alert.reviewReason}</span>
+                <span className="text-sm text-text-muted">
+                  Motivo: {REVIEW_REASONS[alert.reviewReason]?.title ?? alert.reviewReason}
+                </span>
               )}
               <span>{formatDecimalMoney(alert.grandTotal)}</span>
               <time dateTime={alert.createdAt}>{formatOrderDateTime(alert.createdAt)}</time>

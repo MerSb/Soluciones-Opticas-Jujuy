@@ -63,8 +63,11 @@ export async function ensureFreshSession(queryClient: QueryClient): Promise<Safe
   return user;
 }
 
-export function useCurrentUserQuery() {
+/** `enabled: false` is for a guest who follows an order with its token: that
+ * visitor needs no session lookup (nor the refresh it may trigger). */
+export function useCurrentUserQuery({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
+    enabled,
     queryKey: authMeQueryKey,
     queryFn: fetchCurrentUser,
     // A 401 here already survived one silent refresh attempt inside the

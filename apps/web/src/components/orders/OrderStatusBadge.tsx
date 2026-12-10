@@ -7,17 +7,20 @@ export function OrderStatusBadge({
   status,
   paymentStatus = "NOT_STARTED",
   paymentInProgress = false,
+  paymentRetryAfterRejection = false,
   paymentMethod,
 }: {
   status: OrderStatus;
   paymentStatus?: OrderPaymentStatus;
   paymentInProgress?: boolean;
+  paymentRetryAfterRejection?: boolean;
   paymentMethod?: PaymentMethod;
 }) {
   const presentation = presentOrderState({
     status,
     paymentStatus,
     paymentInProgress,
+    paymentRetryAfterRejection,
     paymentMethod,
   });
   return (

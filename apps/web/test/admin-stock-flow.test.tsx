@@ -290,7 +290,7 @@ describe("Roberto's stock flow", () => {
     await userEvent.type(screen.getByLabelText(SKU_BOX), "ZZ9");
     expect(await screen.findByText("Ningún SKU coincide con «ZZ9».")).toBeInTheDocument();
     expect(writes()).toHaveLength(1);
-  });
+  }, 20_000); // Whole admin flow (search, photo, product, stock, back): ~3.2 s idle; 5 s fails on a loaded machine.
 
   it("restores code, filters and page straight from the URL (e.g. the browser's Back)", async () => {
     renderAdmin("/admin/products?sku=1007&tipo=FRAME&eliminados=1&ultimo=v1");

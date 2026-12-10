@@ -226,6 +226,10 @@ export interface PublicOrderDto {
   /** Mercado Pago is processing a payment for this order: no new payment
    * and no cancellation should be offered until it resolves. */
   paymentInProgress: boolean;
+  /** Mercado Pago rejected the last card attempt but keeps the order open
+   * for a retry (action_required / waiting_retry). Pay again on the same
+   * order; the reservation still holds. */
+  paymentRetryAfterRejection: boolean;
   customer: { firstName: string; lastName: string; email: string; phone: string | null };
   delivery: PublicOrderDeliveryDto;
   billing: {

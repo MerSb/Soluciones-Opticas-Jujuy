@@ -62,6 +62,7 @@ export function orderDto(overrides: Partial<PublicOrderDto> = {}): PublicOrderDt
     fulfilledAt: null,
     fulfillmentStage: null,
     paymentInProgress: false,
+    paymentRetryAfterRejection: false,
     customer: {
       firstName: "Test",
       lastName: "Buyer",

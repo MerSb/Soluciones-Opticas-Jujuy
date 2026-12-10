@@ -107,7 +107,9 @@ export function useCancelOrderMutation(orderNumber: string, token: string | null
  * Shared by the order page and the payment return page. */
 export function useViewerOrder(orderNumber: string) {
   const token = readOrderAccessToken(orderNumber);
-  const currentUser = useCurrentUserQuery();
+  // With a guest token the account is never consulted: no session lookup,
+  // no silent refresh, no /api/account/orders request (it would be a 401).
+  const currentUser = useCurrentUserQuery({ enabled: token === null });
   const guest = useGuestOrderQuery(orderNumber, token);
   const account = useAccountOrderQuery(orderNumber, token === null && Boolean(currentUser.data));
   const query = token !== null ? guest : account;

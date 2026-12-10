@@ -49,7 +49,7 @@ function stepsFor(order: PublicOrderDto): Step[] {
       ? { key: "paid", label: "Pago en verificación", state: "current", icon: "clock" }
       : order.paymentInProgress
         ? { key: "paid", label: "Pago pendiente", state: "current", icon: "clock" }
-        : order.paymentStatus === "REJECTED"
+        : order.paymentStatus === "REJECTED" || order.paymentRetryAfterRejection
           ? { key: "paid", label: "Pago rechazado", state: "failed", icon: "x" }
           : { key: "paid", label: "Pago", state: "current", icon: "card" };
   return [

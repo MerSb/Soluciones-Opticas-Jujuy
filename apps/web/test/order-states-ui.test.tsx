@@ -149,6 +149,61 @@ describe("order states", () => {
     expect(cancel()).toBeInTheDocument();
   });
 
+  const REJECTION_NOTICE =
+    "Mercado Pago rechazó el pago. Tus productos siguen reservados: podés intentarlo de nuevo con otra tarjeta o medio de pago.";
+
+  it("rejected: shows the red notice next to the retry button", () => {
+    stubApi({});
+    renderWithProviders(
+      <OrderDetailView
+        order={orderDto({ paymentStatus: "REJECTED" })}
+        paymentToken={GUEST_TOKEN}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(REJECTION_NOTICE);
+  });
+
+  it.each([false, true])(
+    "waiting_retry (PENDING + paymentRetryAfterRejection), awaiting result = %s: red notice, retry button, not «verificando»",
+    (awaiting) => {
+      stubApi({});
+      renderWithProviders(
+        <OrderDetailView
+          order={orderDto({ paymentStatus: "PENDING", paymentRetryAfterRejection: true })}
+          paymentToken={GUEST_TOKEN}
+          onRefresh={() => undefined}
+          awaitingPaymentResult={awaiting}
+        />,
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent(REJECTION_NOTICE);
+      expect(
+        screen.getByRole("button", { name: "Reintentar pago con Mercado Pago" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { level: 1, name: "El pago no se aprobó" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Estamos verificando tu pago/)).toBeNull();
+      expect(screen.queryByText("Pago pendiente")).toBeNull();
+      expect(screen.getByText("Pago rechazado", { selector: "span" })).toBeInTheDocument();
+    },
+  );
+
+  it("paymentInProgress never shows a pay button, even with the retry flag", () => {
+    stubApi({});
+    renderWithProviders(
+      <OrderDetailView
+        order={orderDto({
+          paymentStatus: "PENDING",
+          paymentInProgress: true,
+          paymentRetryAfterRejection: true,
+        })}
+        paymentToken={GUEST_TOKEN}
+      />,
+    );
+    expect(pay()).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("RF-20: cancelled in Mercado Pago, on the return page: not «verificando», payment can be retried", () => {
     stubApi({});
     renderWithProviders(

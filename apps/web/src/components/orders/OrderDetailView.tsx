@@ -7,6 +7,7 @@ import { presentPaymentStatus } from "../../lib/order-status";
 import { CUSTOM_GRADUATION_LABEL } from "../../lib/lens-configuration";
 import { CLOUDINARY_WIDTHS } from "../../lib/cloudinary";
 import { useCurrentUserQuery } from "../../services/queries/auth";
+import { readOrderAccessToken } from "../../lib/order-access";
 import { ProductImage } from "../products/ProductImage";
 import { WhatsAppButton } from "../ui/WhatsAppButton";
 import { OrderIcon, type OrderIconName } from "./OrderIcons";
@@ -72,12 +73,14 @@ export function OrderDetailView({
     awaitingPaymentResult &&
     received.status === "PENDING_PAYMENT" &&
     received.paymentStatus !== "REJECTED" &&
+    !received.paymentRetryAfterRejection &&
     received.paymentStatus !== "CANCELLED" &&
     received.paymentStatus !== "NOT_STARTED"
       ? { ...received, paymentInProgress: true }
       : received;
   const retryLink = order.paymentInProgress && !received.paymentInProgress;
-  const user = useCurrentUserQuery();
+  // A guest following the order with its token has no account to look up.
+  const user = useCurrentUserQuery({ enabled: readOrderAccessToken(order.orderNumber) === null });
   const whatsappMessage = `Hola, quisiera consultar por mi pedido ${order.orderNumber}.`;
   const paid = order.status === "PAID";
   const pending = order.status === "PENDING_PAYMENT";

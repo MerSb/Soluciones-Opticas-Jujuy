@@ -97,7 +97,7 @@ export function PaymentPanel({
 }) {
   const now = usePanelClock(order.status === "PENDING_PAYMENT" ? order.stockReservedUntil : null);
   if (order.status !== "PENDING_PAYMENT") return null;
-  const rejected = order.paymentStatus === "REJECTED";
+  const rejected = order.paymentStatus === "REJECTED" || order.paymentRetryAfterRejection;
 
   // RF-14.3: a bank-transfer order is never paid through Mercado Pago.
   if (order.paymentMethod === "BANK_TRANSFER") {
@@ -186,6 +186,18 @@ export function PaymentPanel({
           </div>
         ) : (
           <>
+            {rejected && (
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-danger/40 bg-danger/10 p-3 text-sm text-danger"
+              >
+                <OrderIcon name="x" className="mt-0.5 h-5 w-5 shrink-0" />
+                <span>
+                  Mercado Pago rechazó el pago. Tus productos siguen reservados: podés intentarlo de
+                  nuevo con otra tarjeta o medio de pago.
+                </span>
+              </p>
+            )}
             <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
                 <OrderIcon name="card" className="h-5 w-5" />

@@ -49,6 +49,7 @@ export function OrderStatusHero({
           status={order.status}
           paymentStatus={order.paymentStatus}
           paymentInProgress={order.paymentInProgress}
+          paymentRetryAfterRejection={order.paymentRetryAfterRejection}
           paymentMethod={order.paymentMethod}
         />
       </div>
